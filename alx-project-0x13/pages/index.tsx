@@ -1,38 +1,27 @@
 import ImageCard from "@/components/common/ImageCard";
+import useFetchData from "@/hooks/useFetchData";
 import { ImageProps } from "@/interfaces";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 const Home: React.FC = () => {
   const [prompt, setPrompt] = useState<string>("");
   const [imageUrl, setImageUrl] = useState<string>("");
-  const [generatedImages, setGeneratedImages] = useState<ImageProps[]>(
-    []
-  );
-  const [isLoading, setIsLoading] = useState<boolean>(false)
+  const { isLoading, responseData, generatedImages, fetchData } = useFetchData<any, { prompt: string}>();
 
+  const handleGenerateImage =  () => {
+    fetchData('/api/generate-image', { prompt })
+  }
 
-  const handleGenerateImage = async () => {
-    setIsLoading(true);
-    const resp = await fetch('/api/generate-image', {
-      method: 'POST',
-      body: JSON.stringify({
-        prompt
-      }),
-      headers: {
-        'Content-type': 'application/json'
-      }
-    })
-
-
-    if (!resp.ok) {
-      setIsLoading(false)
-      return;
+  // Use useEffect to update the main image URL when the hook's responseData changes.
+  useEffect(() => {
+    if (!isLoading && responseData?.message) {
+      setImageUrl(responseData.message);
     }
+  }, [isLoading, responseData]);
 
-    const data = await resp.json()
-    setIsLoading(false)
-    setImageUrl(data?.message);
-    setGeneratedImages((prev) => [...prev, { imageUrl: data?.message, prompt }])
+  // Update the ImageCard to use imageUrl from state, not responseData
+  const handleThumbnailClick = (clickedImageUrl: string) => {
+    setImageUrl(clickedImageUrl);
   };
 
   return (
@@ -53,7 +42,8 @@ const Home: React.FC = () => {
           />
           <button
             onClick={handleGenerateImage}
-            className="w-full p-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
+            disabled={isLoading}
+            className={`w-full p-3 text-white rounded-lg transition duration-200 ${isLoading ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}
           >
             {
               isLoading ? "Loading..." : "Generate Image"
@@ -61,17 +51,18 @@ const Home: React.FC = () => {
           </button>
         </div>
 
-        {imageUrl && <ImageCard action={() => setImageUrl(imageUrl)} imageUrl={imageUrl} prompt={prompt} />}
+        {/* Display the main image */}
+        {imageUrl && <ImageCard action={() => {}} imageUrl={imageUrl} prompt={prompt} />}
       </div>
       {
-        generatedImages.length ? (
-          <div className="">
+        generatedImages.length > 0 && (
+          <div className="mt-8">
             <h3 className="text-xl text-center mb-4">Generated Images</h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 border max-w-full md:max-w-[1100px] p-2 overflow-y-scroll h-96">
-              {generatedImages?.map(
+              {generatedImages.map(
                 ({ imageUrl, prompt }: ImageProps, index) => (
                   <ImageCard
-                    action={() => setImageUrl(imageUrl)}
+                    action={() => handleThumbnailClick(imageUrl)}
                     imageUrl={imageUrl}
                     prompt={prompt}
                     key={index}
@@ -82,8 +73,7 @@ const Home: React.FC = () => {
               )}
             </div>
           </div>
-
-        ) : ""
+        )
       }
     </div>
   );

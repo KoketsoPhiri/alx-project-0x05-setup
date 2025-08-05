@@ -1,20 +1,41 @@
 import ImageCard from "@/components/common/ImageCard";
-import { ImageProps } from "@/interfaces";
-import { useState } from "react";
-
-
+import React, { useState } from "react";
 
 const Home: React.FC = () => {
   const [prompt, setPrompt] = useState<string>("");
   const [imageUrl, setImageUrl] = useState<string>("");
-  const [generatedImages, setGeneratedImages] = useState<ImageProps[]>(
-    []
-  );
-  const [isLoading, setIsLoading] = useState<boolean>(false)
-
+  const [isLoading, setIsLoading] = useState<boolean>(false);
 
   const handleGenerateImage = async () => {
-    console.log("Generating Images");
+    setIsLoading(true);
+
+    try {
+      const resp = await fetch('/api/generate-image', {
+        method: 'POST',
+        body: JSON.stringify({
+          prompt
+        }),
+        headers: {
+          'Content-type': 'application/json'
+        }
+      });
+
+      if (!resp.ok) {
+        // You can add more specific error handling here
+        throw new Error("Failed to generate image.");
+      }
+
+      const data = await resp.json();
+
+      // Update the imageUrl state with the URL from the response
+      setImageUrl(data.message);
+
+    } catch (error) {
+      console.error("Error generating image:", error);
+      // Handle the error in the UI, e.g., show an error message
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -35,16 +56,17 @@ const Home: React.FC = () => {
           />
           <button
             onClick={handleGenerateImage}
-            className="w-full p-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
+            disabled={isLoading} // Disable the button while loading
+            className={`w-full p-3 text-white rounded-lg transition duration-200 ${isLoading ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}
           >
-            {/* {
+            {
               isLoading ? "Loading..." : "Generate Image"
-            } */}
-            Generate Image
+            }
           </button>
         </div>
 
-        {imageUrl && <ImageCard action={() => setImageUrl(imageUrl)} imageUrl={imageUrl} prompt={prompt} />}
+        {/* Display the ImageCard component when imageUrl is available */}
+        {imageUrl && <ImageCard action={() => {}} imageUrl={imageUrl} prompt={prompt} />}
       </div>
     </div>
   );
